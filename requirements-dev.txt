@@ -1,0 +1,2 @@
+# Test-only dependency for EXIF/photo pipeline tests (runtime app stays stdlib-only).
+pillow==13.0.0

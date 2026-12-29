@@ -70,11 +70,13 @@ check(refuses(lambda: gates.request("edit_own_price", AD, {"old_price_eur": 45, 
 # 5. kill switch
 state.write_text(json.dumps({"paused": True}))
 check(refuses(lambda: gates.request("bump_own_listing", AD, {}, context=ctx, d=d), "kill_switch"), "kill switch blocks request")
+state.write_text("{not valid json")
+check(refuses(lambda: gates.request("bump_own_listing", AD, {}, context=ctx, d=d), "kill_switch"), "corrupt state fails closed (kill switch engaged)")
 state.write_text(json.dumps({"paused": False}))
 
 # 6. happy path: request → approve (human) → claim (one-shot)
 req = gates.request("edit_own_price", AD, {"old_price_eur": 45, "new_price_eur": 42}, context=ctx, d=d)
-check(len(req["token"]) == 8 and "€45 → €42" in req["summary"], f"request mints token + summary ({req['summary']})")
+check(len(req["token"]) == 16 and "€45 → €42" in req["summary"], f"request mints token + summary ({req['summary']})")
 check(refuses(lambda: gates.claim(req["token"], live=False, d=d, state_path=state), "not_human_approved"),
       "execute before human approval refused")
 gates.approve(req["token"], d=d)
