@@ -10,6 +10,12 @@ python3 marketmind/app/tests/test_m1.py                               # M1 behav
 python3 marketmind/app/tests/test_gate_parity.py                      # python oracle == n8n JS node
 ```
 
+## Checks and CI
+- `.github/workflows/ci.yml` runs the policy gold eval, the walking-skeleton selftest, and every test under `marketmind/app/tests/` on Python 3.12 with SHA-pinned actions.
+- The runtime is Python stdlib only. `requirements-dev.txt` adds Pillow (test-only) for the photo/EXIF tests (`test_sell.py`).
+- Local run: `python3 -m pip install -r requirements-dev.txt` then run the commands above and each `marketmind/app/tests/test_*.py`.
+- Actuator approval tokens are single-use, 16 hex characters, and `approvals.json` is written with mode `0600`. A missing `state.json` is treated as not paused; a corrupt/unreadable state file fails closed (kill switch engaged).
+
 ## Map
 | Path | What |
 |---|---|

@@ -57,10 +57,15 @@ def kill_switch_on(state_path: Path | None = None) -> bool:
     if os.environ.get("AUTO_PAUSE") == "1":
         return True
     p = state_path or APP / "out" / "state.json"
-    try:
-        return bool(json.loads(p.read_text()).get("paused"))
-    except Exception:
+    if not p.exists():
         return False                                     # no state file = loop never ran; not a pause
+    try:
+        data = json.loads(p.read_text())
+        if not isinstance(data, dict):
+            return True
+        return bool(data.get("paused"))
+    except Exception:
+        return True                                      # fail closed: unreadable/corrupt state stops actions
 
 
 def provenance(action: str, url: str, *, feed_urls: set[str], own_listing_ids: set[str],
@@ -147,7 +152,10 @@ def _load_tokens(d: Path) -> dict:
 def _save_tokens(d: Path, t: dict) -> None:
     p = _tokens_path(d)
     tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(t, indent=2))
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        fh.write(json.dumps(t, indent=2))
+    os.chmod(tmp, 0o600)
     os.replace(tmp, p)
 
 
@@ -170,7 +178,7 @@ def request(action: str, url: str, params: dict, *, context: dict, d: Path | Non
         receipt(d, action if action in ALLOWLIST else "refused", lid, "skipped", [e.code], actor="agent",
                 scores={"detail": e.detail[:120]})
         raise
-    token = secrets.token_hex(4)
+    token = secrets.token_hex(8)
     digest = hashlib.sha256(json.dumps([action, url, p], sort_keys=True).encode()).hexdigest()[:16]
     t = _load_tokens(d)
     t = {k: v for k, v in t.items() if v["expires"] > time.time() and not v.get("used")}
